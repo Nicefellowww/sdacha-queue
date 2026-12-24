@@ -23,6 +23,21 @@ MSK time; the API uses UTC. `{…}` — a value substituted from the data.
 - after `409 SLOT_TAKEN` on this slot — `lost` (taken and a red outline), “Just taken”;
   re-read the window and drop the selection.
 
+### Window booking review
+
+Design checklist for a proposed pause. The current API has no row for this state.
+
+- Compare two windows with zero selectable slots. One is open with only late or taken slots,
+  the other is paused. Require evidence for the window state and its reason in the student
+  response, even with no bookings. Neither `!bookable`, the free count nor a booking's
+  `cancelReason` establishes a pause.
+- In both screen mockups, trace the same window by ID. Check the teacher's actions and reason
+  field against the day schedule data (§3). On the student screen, check the window label,
+  reason and unavailable action without relying on colour. Compare cancelled, taken, mine,
+  `TOO_LATE` and `NO_SHOW_LIMIT` separately. A slot's refusal code need not explain the window.
+- Trace a stale submission through §4 and a fresh read after reopening. Require a contract
+  example for each new row before treating it as reachable. Flag missing data for review.
+
 ## 2. My bookings (`GET /api/bookings/my` → `Booking`)
 
 - `status = active`, `cancellable = true` — `active`, text “You can cancel on your own until

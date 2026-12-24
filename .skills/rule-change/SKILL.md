@@ -20,8 +20,28 @@ checks:
 - A clause of the reglament edition in force (`docs/reglament/REG-QUEUE-2.md`, §N.M) or an owner
   decision D-NN from `docs/product/owner-decisions.md`.
 - The change spec in `openspec/changes/<id>/`: proposal, spec delta, tasks.
-- If the clause is not in the reglament — stop and ask the owner. Interpreting the rule yourself is
-  not allowed.
+- If neither source covers the action, or the sources conflict, stop and record the question in
+  the issue. Use `requires a reglament change` for a missing rule. A triage label cannot approve it.
+
+## Before changing booking availability for a whole window
+
+1. Read the active §2, §3, §4 and §6, the cited owner decisions, and both `windows` and `booking` specs.
+   MCP `task_context` can omit range endpoints and decisions. Check the source files directly.
+   Keep pending proposals separate from approved rules. In particular, §2.5 cancels bookings.
+   It gives no authority to pause or resume booking.
+2. For a pause, ask the owner who may close or reopen which windows, whether staff can still book,
+   what happens to existing bookings and their cancellation rights, and how repeated actions or
+   cancellation interact. Resolve reason validation and visibility after reopening, and refusal
+   priority for simultaneous blocks. Wait for the owner to approve and record the rules before
+   writing a delta.
+3. After approval, pair each `windows` transition with a `booking` outcome in the change tasks.
+   Link the source, Given/When/Then, [design review](../../design/state-map.md#window-booking-review),
+   contract evidence and test for each pair. Have the reviewer check those links in the PR.
+4. Write failing tests first. At fixed server time with an eligible assignment, compare GET flags
+   and POST for each role and overlapping block. Also have a student select a free slot before
+   the teacher closes booking, then submit the stale selection. Verify rejection, no new booking
+   and a refreshed view. Reopen and check both an eligible slot and one now below the lead time.
+   Keep a second window as a control.
 
 ## Change
 

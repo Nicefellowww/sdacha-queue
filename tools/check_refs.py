@@ -4,10 +4,10 @@
 Checks:
 1. every §N.M reference in the specs, the PRD and the contract points to an existing clause of
    the reglament edition in force;
-2. every OpenSpec requirement references a reglament clause or an owner decision (D-NN);
+2. current requirements and non-archived ADDED/MODIFIED requirements cite a clause or decision (D-NN);
 3. every error code from ErrorCode in the contract is mapped to a reglament clause or marked as
    technical (the table in the ErrorCode description);
-4. every error code mentioned in the specs exists in the contract, and vice versa — every
+4. every error code mentioned in the current specs exists in the contract, and vice versa — every
    non-technical contract code is covered by at least one scenario.
 
 Run: python3 tools/check_refs.py  (standard library only)
@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT))
 from tools.reglament import active_text, points  # noqa: E402
 
 SPECS = sorted((ROOT / "openspec" / "specs").glob("*/spec.md"))
+DELTAS = sorted((ROOT / "openspec" / "changes").glob("*/specs/*/spec.md"))
 CONTRACT = ROOT / "api" / "openapi.yaml"
 PRD = ROOT / "docs" / "product" / "PRD.md"
 DECISIONS = ROOT / "docs" / "product" / "owner-decisions.md"
@@ -51,17 +52,24 @@ def main() -> int:
     )
     errors: list[str] = []
 
-    contract = CONTRACT.read_text(encoding="utf-8")
-    for path in [*SPECS, PRD, CONTRACT]:
-        for ref in sorted(cited(path.read_text(encoding="utf-8")) - valid):
+    sources = {path: path.read_text(encoding="utf-8") for path in [*SPECS, PRD, CONTRACT]}
+    for path in DELTAS:
+        sections = re.split(r"^##[ \t]+", path.read_text(encoding="utf-8"), flags=re.M)
+        sources[path] = "\n".join(
+            section for section in sections
+            if section.startswith(("ADDED Requirements", "MODIFIED Requirements"))
+        )
+    for path, text in sources.items():
+        for ref in sorted(cited(text) - valid):
             errors.append(f"{path.relative_to(ROOT)}: §{ref} is not in {reg_id}")
 
     spec_codes: set[str] = set()
-    for spec in SPECS:
-        text = spec.read_text(encoding="utf-8")
-        spec_codes |= set(re.findall(r"`\d{3} ([A-Z_]+)`", text))
+    for spec in [*SPECS, *DELTAS]:
+        text = sources[spec]
+        if spec in SPECS:  # Proposed codes can precede the contract and cannot cover a live code.
+            spec_codes |= set(re.findall(r"`\d{3} ([A-Z_]+)`", text))
         for block in re.split(r"^### Requirement: ", text, flags=re.M)[1:]:
-            title, body = block.split("\n", 1)
+            title, _, body = block.partition("\n")
             head = body.split("#### Scenario")[0]
             refs = re.findall(r"D-\d+", head)
             if not cited(head) and not refs:
@@ -70,6 +78,7 @@ def main() -> int:
                 if d not in decisions:
                     errors.append(f"{spec.relative_to(ROOT)}: «{title}» references a missing {d}")
 
+    contract = sources[CONTRACT]
     enum = re.search(r"ErrorCode:\n(?:.*\n)*?\s+enum:\n((?:\s+- [A-Z_]+\n)+)", contract)
     codes = re.findall(r"- ([A-Z_]+)", enum.group(1)) if enum else []
     mapping = dict(re.findall(r"-\s+([A-Z_]+):\s*(.+)", contract))
@@ -86,7 +95,7 @@ def main() -> int:
 
     for e in errors:
         print("ERROR:", e)
-    print(f"{reg_id}: clauses {len(valid)}; specs {len(SPECS)}; error codes {len(codes)}; "
+    print(f"{reg_id}: clauses {len(valid)}; specs {len(SPECS)}; deltas {len(DELTAS)}; error codes {len(codes)}; "
           f"trace errors {len(errors)}")
     return 1 if errors else 0
 
